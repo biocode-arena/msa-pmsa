@@ -22,19 +22,12 @@ Rank 4 of 26 in the msa Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How pmsa 0.1.0 works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot.*
 
-pmsa runs forward and backward passes of a five-state pair HMM on every sequence pair, in parallel with standard C++ threads.
-The model has a match state, two short-gap states and two long-gap states, with ProbCons-style transition values (gap open 0.012 and 0.008, extension 0.397 and 0.899).
-Match emissions are BLOSUM62 odds ratios flattened by a temperature of 0.85.
-Posteriors of at least 0.01 are stored as sparse matrices.
-The distance of a pair is one minus its best expected-accuracy alignment score divided by the shorter length.
-Two rounds of consistency transformation then add products of posteriors through all other sequences.
-A UPGMA tree is then built from the original pair distances.
-The direct term has weight max(2, N minus 2), which gives it at least half of the normalized mixing weight.
-Profiles are merged along the tree by a dynamic program that maximizes the summed posteriors of cross pairs, with zero gap costs and a preference for diagonal moves on ties, so unsupported residues can still be aligned.
-For more than two sequences, refinement makes up to 100 split attempts with a fixed seed, skips splits with an empty side, and realigns the remaining pairs of groups with the same program.
-Optional model ensembles, sequence weights and profile rescoring exist but are off by default.
-The wrapper script retries without consistency and refinement if the binary fails, and finally writes gap-padded sequences.
-The output is an aligned FASTA in input order.
+- Compute five-state pair HMM posteriors with BLOSUM62 odds ratios flattened by a temperature of 0.85
+- Apply two consistency rounds to sparse posteriors of at least 0.01
+- Merge profiles along a UPGMA tree by maximizing summed cross-pair posteriors with zero gap costs
+- Try up to 100 seeded refinement splits for more than two sequences, skipping splits with an empty side
+- Keep optional model ensembles, sequence weights and profile rescoring off by default
+- Retry without consistency or refinement on binary failure, with gap-padded sequences as the final fallback
 
 ## Design compared with established tools
 
