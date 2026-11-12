@@ -1,0 +1,714 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "pmsa 0.1.0",
+  "category": "msa",
+  "source": {
+    "files": [
+      "build.sh",
+      "msa.cpp",
+      "run.sh"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-11"
+  },
+  "inputs": [
+    {
+      "id": "proteins",
+      "label": "Proteins",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "alignment",
+      "label": "Alignment",
+      "format": "aligned FASTA"
+    }
+  ],
+  "stages": [
+    {
+      "id": "prepare",
+      "title": "Prepare proteins and scores",
+      "detail": "Encode proteins; set BLOSUM62 odds at temperature 0.85; write a lone sequence directly.",
+      "methods": [],
+      "condition": null,
+      "drops": "input gaps and whitespace",
+      "reads": [
+        "proteins"
+      ],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            640,
+            640
+          ],
+          "snippet": "string mspec = \"0.85:1:1\";"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            125,
+            125
+          ],
+          "snippet": "P[a][b] = bg[a] * bg[b] * exp(lam * B62[a][b]);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            126,
+            126
+          ],
+          "snippet": "P[a][b] /= tot; q[a] += P[a][b];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            140,
+            140
+          ],
+          "snippet": "M.em[a][b] = (float)(P[a][b] / (q[a] * q[b]));"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            656,
+            656
+          ],
+          "snippet": "SEQS = read_fasta(argv[1]);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            55,
+            55
+          ],
+          "snippet": "for (char c : line) if (!isspace((unsigned char)c) && c != '-' && c != '.') v.back().raw += c;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            58,
+            58
+          ],
+          "snippet": "for (char c : s.raw) s.code.push_back(aaidx[(unsigned char)c]);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            660,
+            660
+          ],
+          "snippet": "if (N == 1) { Aln a = single(0); write_out(argv[2], a); return 0; }"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            496,
+            504
+          ],
+          "snippet": "for (size_t i = 0; i < A.col[k].size(); i++) r[A.col[k][i]] = SEQS[s].raw[i];"
+        }
+      ]
+    },
+    {
+      "id": "gaps",
+      "title": "Set gap transitions",
+      "detail": "Two gap states per direction: opening ≈0.012/0.008; extension ≈0.397/0.899.",
+      "methods": [
+        "gap_model/probabilistic_gaps/hmm_transition_gap_model"
+      ],
+      "condition": "If nonempty pair",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            92,
+            92
+          ],
+          "snippet": "{0.0119511066f, 0.0119511066f, 0.008008334786f, 0.008008334786f},"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            93,
+            93
+          ],
+          "snippet": "{0.3965826333f, 0.3965826333f, 0.8988758326f, 0.8988758326f}};"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            185,
+            185
+          ],
+          "snippet": "float tMM = 1.f - HP.open[0] - HP.open[1] - HP.open[2] - HP.open[3];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            188,
+            188
+          ],
+          "snippet": "float tIM[4] = {1 - tII[0], 1 - tII[1], 1 - tII[2], 1 - tII[3]};"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            578,
+            582
+          ],
+          "snippet": "if (n == 0 || m == 0) {"
+        }
+      ]
+    },
+    {
+      "id": "posteriors",
+      "title": "Infer residue matches",
+      "detail": "Five-state pair-HMM forward–backward; keep match posteriors ≥0.01, capped at 1.",
+      "methods": [
+        "residue_scoring/probabilistic_scores/pairwise_posterior_probability"
+      ],
+      "condition": "If nonempty pair",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            582,
+            582
+          ],
+          "snippet": "P = pair_posterior(n, m, ebufs[t].data(), bufs[t], MODELS[0].hp);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            214,
+            214
+          ],
+          "snippet": "float mm = d[0] * tMM + d[1] * tIM[0] + d[2] * tIM[1] + d[3] * tIM[2] + d[4] * tIM[3];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            247,
+            247
+          ],
+          "snippet": "c[0] = dm * tMM + bx1 * tMI[0] + by1 * tMI[1] + bx2 * tMI[2] + by2 * tMI[3];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            263,
+            263
+          ],
+          "snippet": "float p = (float)(fr[(size_t)j * S] * Bc[(size_t)j * S] * sc);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            264,
+            264
+          ],
+          "snippet": "if (p >= POST_CUT) rows[i].push_back({j, min(p, 1.f)});"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            176,
+            176
+          ],
+          "snippet": "static const float POST_CUT = 0.01f;"
+        }
+      ]
+    },
+    {
+      "id": "distances",
+      "title": "Compute pair distances",
+      "detail": "Maximize initial posterior sums; distance = 1 − score / max(1, shorter length).",
+      "methods": [
+        "pairwise_distance/alignment_based/pairwise_alignment_score"
+      ],
+      "condition": "If ≥2 sequences",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            286,
+            288
+          ],
+          "snippet": "float v = pr[j - 1] + post[j];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            287,
+            287
+          ],
+          "snippet": "v = max(v, pr[j]); v = max(v, c[j - 1]);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            598,
+            600
+          ],
+          "snippet": "float s = (P.n && P.m) ? mea_score(P, bufs[t]) : 0.f;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            599,
+            599
+          ],
+          "snippet": "int mn = max(1, (int)min(P.n, P.m));"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            600,
+            600
+          ],
+          "snippet": "dist[a][b] = dist[b][a] = 1.0 - s / mn;"
+        }
+      ]
+    },
+    {
+      "id": "consistency",
+      "title": "Apply posterior consistency",
+      "detail": "Twice mix direct and third-sequence support; direct share ≥50 %; retain values ≥0.01.",
+      "methods": [
+        "residue_scoring/consistency_scores/consistency_transformation"
+      ],
+      "condition": "If ≥2 sequences",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            634,
+            634
+          ],
+          "snippet": "int consist_rounds = 2, refine_iters = 100;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            610,
+            610
+          ],
+          "snippet": "consistency(consist_rounds);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            431,
+            431
+          ],
+          "snippet": "float wz_ab = SEQW[a] + SEQW[b];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            432,
+            432
+          ],
+          "snippet": "wz_ab = max((double)wz_ab, DIRECT_W / (1 - DIRECT_W) * oth);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            414,
+            414
+          ],
+          "snippet": "static double DIRECT_W = 0.5;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            445,
+            445
+          ],
+          "snippet": "for (int k2 = Pzb.rowptr[zz]; k2 < Pzb.rowptr[zz + 1]; k2++) row[Pzb.e[k2].j] += p1 * Pzb.e[k2].p;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            453,
+            453
+          ],
+          "snippet": "for (int j = 1; j <= m; j++) { float p = row[j] * inv; if (p >= POST_CUT) S.e.push_back({j, p}); }"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            456,
+            462
+          ],
+          "snippet": "NP[(size_t)a * N + b] = move(S);"
+        }
+      ]
+    },
+    {
+      "id": "tree",
+      "title": "Build the guide tree",
+      "detail": "Merge nearest clusters by UPGMA; average distances by cluster size.",
+      "methods": [
+        "guide_tree/agglomerative_clustering/upgma"
+      ],
+      "condition": "If ≥2 sequences",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            611,
+            611
+          ],
+          "snippet": "vector<Node> tree = upgma(dist);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            480,
+            480
+          ],
+          "snippet": "if (d[i][j] < best) { best = d[i][j]; bi = i; bj = j; }"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            484,
+            484
+          ],
+          "snippet": "double v = (d[bi][k] * size[bi] + d[bj][k] * size[bj]) / (size[bi] + size[bj]);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            487,
+            487
+          ],
+          "snippet": "size[bi] += size[bj]; alive[bj] = 0; slotnode[bi] = nodes.size() - 1;"
+        }
+      ]
+    },
+    {
+      "id": "children",
+      "title": "Select child profiles",
+      "detail": "Take each tree node’s two child alignments, starting from single sequences.",
+      "methods": [
+        "assembly_strategy/guide_tree_guided/progressive_profile_merging"
+      ],
+      "condition": "If ≥2 sequences",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            613,
+            613
+          ],
+          "snippet": "if (tree[v].seq >= 0) return single(tree[v].seq);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            614,
+            614
+          ],
+          "snippet": "Aln L = build(tree[v].l), R = build(tree[v].r);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            615,
+            615
+          ],
+          "snippet": "return align_profiles(L, R);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            617,
+            617
+          ],
+          "snippet": "Aln A = build(tree.size() - 1);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            371,
+            371
+          ],
+          "snippet": "Aln a; a.seqs = {s}; a.ncol = SEQS[s].code.size();"
+        }
+      ]
+    },
+    {
+      "id": "merge",
+      "title": "Align profile columns",
+      "detail": "Sum posterior support per column pair; maximize it by global DP with zero gap cost.",
+      "methods": [
+        "alignment_algorithm/probabilistic_decoding/maximum_expected_accuracy"
+      ],
+      "condition": "If ≥2 sequences",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            659,
+            659
+          ],
+          "snippet": "SEQW.assign(N, 1.f);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            318,
+            318
+          ],
+          "snippet": "float w = SEQW[a] * SEQW[b];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            321,
+            321
+          ],
+          "snippet": "for (int k = P.rowptr[i]; k < P.rowptr[i + 1]; k++) row[cb[P.e[k].j - 1]] += w * P.e[k].p;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            335,
+            338
+          ],
+          "snippet": "float d = p[j - 1] + s[j], u = p[j], l = c[j - 1];"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            347,
+            349
+          ],
+          "snippet": "if (t == 0) { path.push_back({i - 1, j - 1}); i--; j--; }"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            359,
+            359
+          ],
+          "snippet": "vector<int> c = A.col[k]; for (auto &x : c) x = mapA[x];"
+        }
+      ]
+    },
+    {
+      "id": "refine",
+      "title": "Realign random splits",
+      "detail": "Seed 12345: split, strip gap-only columns, realign; accept every nonempty split.",
+      "methods": [],
+      "condition": "If ≥3 sequences",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "msa.cpp",
+          "lines": [
+            618,
+            618
+          ],
+          "snippet": "mt19937 rng(12345);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            619,
+            619
+          ],
+          "snippet": "for (int it = 0; it < refine_iters && N > 2; it++) {"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            622,
+            622
+          ],
+          "snippet": "for (int s = 0; s < N; s++) { in[s] = rng() & 1; cnt += in[s]; }"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            623,
+            623
+          ],
+          "snippet": "if (cnt == 0 || cnt == N) continue;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            383,
+            383
+          ],
+          "snippet": "for (int c = 0; c < A.ncol; c++) if (used[c]) remap[c] = nc++;"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            625,
+            626
+          ],
+          "snippet": "Aln X = subset(A, in), Y = subset(A, out);"
+        },
+        {
+          "file": "msa.cpp",
+          "lines": [
+            626,
+            626
+          ],
+          "snippet": "A = align_profiles(X, Y);"
+        }
+      ]
+    },
+    {
+      "id": "retry",
+      "title": "Retry with fewer steps",
+      "detail": "Rerun alignment with zero consistency rounds and zero refinement attempts.",
+      "methods": [],
+      "condition": "If first binary run fails",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "run.sh",
+          "lines": [
+            11,
+            13
+          ],
+          "snippet": "\"$BIN\" \"$IN\" \"$OUT\" \"$T\" && exit 0"
+        },
+        {
+          "file": "run.sh",
+          "lines": [
+            13,
+            13
+          ],
+          "snippet": "PMSA_CONS=0 PMSA_REFINE=0 \"$BIN\" \"$IN\" \"$OUT\" \"$T\" && exit 0"
+        }
+      ]
+    },
+    {
+      "id": "fallback",
+      "title": "Right-pad sequences with gaps",
+      "detail": "Reread FASTA; strip input gaps and pad each sequence to the longest length.",
+      "methods": [],
+      "condition": "If both binary runs fail",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "run.sh",
+          "lines": [
+            13,
+            15
+          ],
+          "snippet": "PMSA_CONS=0 PMSA_REFINE=0 \"$BIN\" \"$IN\" \"$OUT\" \"$T\" && exit 0"
+        },
+        {
+          "file": "run.sh",
+          "lines": [
+            18,
+            27
+          ],
+          "snippet": "for line in open(sys.argv[1]):"
+        },
+        {
+          "file": "run.sh",
+          "lines": [
+            23,
+            27
+          ],
+          "snippet": "seqs[-1] += ''.join(c for c in line if not c.isspace() and c not in '-.')"
+        },
+        {
+          "file": "run.sh",
+          "lines": [
+            24,
+            27
+          ],
+          "snippet": "L = max(len(s) for s in seqs)"
+        },
+        {
+          "file": "run.sh",
+          "lines": [
+            27,
+            27
+          ],
+          "snippet": "f.write('>' + n + '\\n' + s + '-' * (L - len(s)) + '\\n')"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "prepare"
+    ],
+    [
+      "gaps"
+    ],
+    [
+      "posteriors"
+    ],
+    [
+      "distances"
+    ],
+    [
+      "consistency"
+    ],
+    [
+      "tree"
+    ],
+    [
+      "children"
+    ],
+    [
+      "merge"
+    ],
+    [
+      "refine"
+    ],
+    [
+      "retry"
+    ],
+    [
+      "fallback"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 6,
+      "last_row": 7,
+      "label": "For each internal tree node"
+    },
+    {
+      "first_row": 8,
+      "last_row": 8,
+      "label": "100 random split attempts"
+    }
+  ],
+  "bypass": []
+}
